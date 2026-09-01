@@ -1,4 +1,5 @@
-"""Books router for the catalog API (CAT-3: create, CAT-5: get by ISBN)."""
+"""Books router for the catalog API (CAT-3: create, CAT-2: availability,
+CAT-1: search, CAT-5: get by ISBN)."""
 
 from __future__ import annotations
 
@@ -6,12 +7,18 @@ from typing import cast
 
 from fastapi import APIRouter, Request, status
 
+from catalog.application.check_book_availability import CheckBookAvailability
 from catalog.application.create_book import CreateBook
 from catalog.application.get_book import GetBook
 from catalog.application.search_books import SearchBooks
 from catalog.domain.book import Book
 from catalog.domain.ports import BookRepository
-from catalog.infrastructure.api.schemas import BookResponse, CreateBookRequest, SearchResponse
+from catalog.infrastructure.api.schemas import (
+    AvailabilityResponse,
+    BookResponse,
+    CreateBookRequest,
+    SearchResponse,
+)
 
 
 def get_repository(request: Request) -> BookRepository:
@@ -91,6 +98,28 @@ async def search_books(
         page=search_page.page,
         page_size=search_page.page_size,
         results=[to_response(book) for book in search_page.entries],
+    )
+
+
+@router.get(
+    "/books/{isbn}/availability",
+    response_model=AvailabilityResponse,
+    summary="Check a book's current available stock by ISBN (CAT-2)",
+)
+async def check_book_availability(
+    isbn: str,
+    request: Request,
+) -> AvailabilityResponse:
+    """Check whether a book is currently available by ISBN.
+
+    Returns 200 with exactly two fields: the normalized 13-digit ISBN and
+    the current available stock count. A zero count is a successful check,
+    not an error. An unknown or invalid ISBN returns 404.
+    """
+    repository: BookRepository = get_repository(request)
+    availability = await CheckBookAvailability(repository)(isbn)
+    return AvailabilityResponse(
+        isbn=availability.isbn.digits, available_count=availability.available_count
     )
 
 
