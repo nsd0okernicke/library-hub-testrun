@@ -1,4 +1,4 @@
-"""Books router for the catalog API (CAT-3: create book)."""
+"""Books router for the catalog API (CAT-3: create, CAT-5: get by ISBN)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ from typing import cast
 from fastapi import APIRouter, Request, status
 
 from catalog.application.create_book import CreateBook
+from catalog.application.get_book import GetBook
+from catalog.domain.book import Book
 from catalog.domain.ports import BookRepository
 from catalog.infrastructure.api.schemas import BookResponse, CreateBookRequest
 
@@ -17,6 +19,18 @@ def get_repository(request: Request) -> BookRepository:
 
 
 router = APIRouter()
+
+
+def to_response(book: Book) -> BookResponse:
+    """Map a domain book to the API response schema (normalized ISBN)."""
+    return BookResponse(
+        isbn=book.isbn.digits,
+        title=book.title,
+        author=book.author,
+        genre=book.genre,
+        description=book.description,
+        stock=book.stock,
+    )
 
 
 @router.post(
@@ -44,11 +58,24 @@ async def create_book(
         initial_stock=payload.initial_stock,
         description=payload.description,
     )
-    return BookResponse(
-        isbn=book.isbn.digits,
-        title=book.title,
-        author=book.author,
-        genre=book.genre,
-        description=book.description,
-        stock=book.stock,
-    )
+    return to_response(book)
+
+
+@router.get(
+    "/books/{isbn}",
+    response_model=BookResponse,
+    summary="Retrieve a book by ISBN (CAT-5)",
+)
+async def get_book(
+    isbn: str,
+    request: Request,
+) -> BookResponse:
+    """Retrieve a single book by ISBN.
+
+    Returns 200 with the book's full metadata and current stock. The
+    response ISBN is always the normalized 13-digit form. An unknown or
+    invalid ISBN returns 404.
+    """
+    repository: BookRepository = get_repository(request)
+    book = await GetBook(repository)(isbn)
+    return to_response(book)
