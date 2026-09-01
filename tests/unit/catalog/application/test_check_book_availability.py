@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
-from catalog.application.check_book_availability import CheckBookAvailability
+from catalog.application.check_book_availability import Availability, CheckBookAvailability
 from catalog.application.get_book import BookNotFound
 from catalog.domain.book import Book
 from catalog.domain.isbn import Isbn13
@@ -62,3 +64,9 @@ async def test_invalid_isbn_raises_book_not_found() -> None:
     for bad in ("12345", "978-3-16-148410-1", "978-3-16-148410"):
         with pytest.raises(BookNotFound):
             await CheckBookAvailability(repo)(bad)
+
+
+def test_availability_is_immutable() -> None:
+    result = Availability(isbn=Isbn13("978-3-16-148410-0"), available_count=1)
+    with pytest.raises(FrozenInstanceError):
+        result.available_count = 2  # type: ignore[misc]  # deliberate: must raise at runtime
