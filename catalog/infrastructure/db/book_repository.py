@@ -55,6 +55,41 @@ class SqlAlchemyBookRepository(BookRepository):
             result = await session.execute(select(func.count()).select_from(BookORM))
             return int(result.scalar_one())
 
+    async def search(
+        self,
+        title: str | None,
+        author: str | None,
+        genre: str | None,
+        page: int,
+        page_size: int,
+    ) -> tuple[list[Book], int]:
+        """Return one title-ascending page of books matching all filters.
+
+        Each non-None filter is a case-insensitive substring match
+        (``ilike``); the second element is the total match count across all
+        pages.
+        """
+        filters = [
+            column.ilike(f"%{term}%")
+            for column, term in (
+                (BookORM.title, title),
+                (BookORM.author, author),
+                (BookORM.genre, genre),
+            )
+            if term is not None
+        ]
+        async with AsyncSession(self._engine, expire_on_commit=False) as session:
+            total = await session.execute(select(func.count()).select_from(BookORM).where(*filters))
+            rows = await session.execute(
+                select(BookORM)
+                .where(*filters)
+                .order_by(BookORM.title)
+                .limit(page_size)
+                .offset((page - 1) * page_size)
+            )
+            entries = [_to_domain(row) for row in rows.scalars().all()]
+        return entries, int(total.scalar_one())
+
 
 def _to_domain(row: BookORM) -> Book:
     """Map an ORM row to the domain entity."""

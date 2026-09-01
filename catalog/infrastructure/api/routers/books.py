@@ -8,9 +8,10 @@ from fastapi import APIRouter, Request, status
 
 from catalog.application.create_book import CreateBook
 from catalog.application.get_book import GetBook
+from catalog.application.search_books import SearchBooks
 from catalog.domain.book import Book
 from catalog.domain.ports import BookRepository
-from catalog.infrastructure.api.schemas import BookResponse, CreateBookRequest
+from catalog.infrastructure.api.schemas import BookResponse, CreateBookRequest, SearchResponse
 
 
 def get_repository(request: Request) -> BookRepository:
@@ -59,6 +60,38 @@ async def create_book(
         description=payload.description,
     )
     return to_response(book)
+
+
+@router.get(
+    "/books",
+    response_model=SearchResponse,
+    summary="Search books with optional title/author/genre filters and pagination (CAT-1)",
+)
+async def search_books(
+    request: Request,
+    title: str | None = None,
+    author: str | None = None,
+    genre: str | None = None,
+    page: int | None = None,
+    page_size: int | None = None,
+) -> SearchResponse:
+    """Search the catalog with case-insensitive substring filters (AND).
+
+    Returns 200 with ``total`` (all matches across pages), the ``page`` and
+    ``page_size`` actually used, and ``results`` (full metadata plus current
+    stock, title-ascending) for that page. A page beyond the last match
+    returns an empty list. Out-of-range pagination values return 400.
+    """
+    repository: BookRepository = get_repository(request)
+    search_page = await SearchBooks(repository)(
+        title=title, author=author, genre=genre, page=page, page_size=page_size
+    )
+    return SearchResponse(
+        total=search_page.total,
+        page=search_page.page,
+        page_size=search_page.page_size,
+        results=[to_response(book) for book in search_page.entries],
+    )
 
 
 @router.get(

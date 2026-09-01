@@ -22,3 +22,21 @@ class BookRepository(ABC):
     @abstractmethod
     async def count(self) -> int:
         """Return the total number of books in the catalog."""
+
+    @abstractmethod
+    async def search(
+        self,
+        title: str | None,
+        author: str | None,
+        genre: str | None,
+        page: int,
+        page_size: int,
+    ) -> tuple[list[Book], int]:
+        """Return one page of books matching the given filters.
+
+        Each non-None filter is a case-insensitive substring match on the
+        corresponding field; several filters combine with AND. Entries are
+        ordered by title ascending (case-sensitive). The second element is
+        the total number of matching books across all pages, independent of
+        ``page``/``page_size``.
+        """
