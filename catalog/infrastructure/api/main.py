@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from catalog.application.create_book import DuplicateIsbn, InvalidBookInput
+from catalog.application.get_book import BookNotFound
 from catalog.domain.ports import BookRepository
 from catalog.infrastructure.api.routers.books import router as books_router
 from catalog.infrastructure.config.settings import CatalogSettings
@@ -40,6 +41,10 @@ def create_app(repository: BookRepository) -> FastAPI:
     @app.exception_handler(DuplicateIsbn)
     async def duplicate_isbn(request: Request, exc: DuplicateIsbn) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @app.exception_handler(BookNotFound)
+    async def book_not_found(request: Request, exc: BookNotFound) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(exc)})
 
     return app
 
