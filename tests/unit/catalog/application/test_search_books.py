@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
-from catalog.application.search_books import InvalidSearchQuery, SearchBooks
+from catalog.application.search_books import InvalidSearchQuery, SearchBooks, SearchPage
 from catalog.domain.book import Book
 from catalog.domain.isbn import Isbn13
-from tests.unit.catalog.infrastructure.test_books_api import FakeRepository
+from tests.unit.catalog.infrastructure.fakes import InMemoryBookRepository as FakeRepository
 
 
 def _seed(repo: FakeRepository) -> None:
@@ -98,6 +100,22 @@ async def test_out_of_range_pagination_is_rejected(page: int, page_size: int) ->
     repo = FakeRepository()
     with pytest.raises(InvalidSearchQuery):
         await SearchBooks(repo)(page=page, page_size=page_size)
+
+
+@pytest.mark.parametrize(
+    ("page", "page_size"),
+    [("1", 10), (1, 2.5), (True, 10), (1, False)],
+)
+async def test_non_integer_pagination_is_rejected(page: object, page_size: object) -> None:
+    repo = FakeRepository()
+    with pytest.raises(InvalidSearchQuery):
+        await SearchBooks(repo)(page=page, page_size=page_size)  # type: ignore[arg-type]
+
+
+def test_search_page_is_immutable() -> None:
+    page = SearchPage(entries=(), total=0, page=1, page_size=20)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        page.page = 2
 
 
 @pytest.mark.asyncio

@@ -8,7 +8,12 @@ import pytest
 from catalog.domain.book import Book
 from catalog.domain.isbn import Isbn13
 from catalog.infrastructure.api.main import create_app
-from tests.unit.catalog.infrastructure.test_books_api import ApiContext, FakeRepository
+from tests.unit.catalog.infrastructure.fakes import (
+    ApiContext,
+)
+from tests.unit.catalog.infrastructure.fakes import (
+    InMemoryBookRepository as FakeRepository,
+)
 
 
 @pytest.fixture()

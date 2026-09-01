@@ -7,7 +7,7 @@ import pytest
 from catalog.application.get_book import BookNotFound, GetBook
 from catalog.domain.book import Book
 from catalog.domain.isbn import Isbn13
-from tests.unit.catalog.infrastructure.test_books_api import FakeRepository
+from tests.unit.catalog.infrastructure.fakes import InMemoryBookRepository as FakeRepository
 
 
 def _book(isbn: str = "978-3-16-148410-0", stock: int = 5) -> Book:

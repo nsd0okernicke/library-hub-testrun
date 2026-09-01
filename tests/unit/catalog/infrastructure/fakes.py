@@ -8,6 +8,10 @@ run without a database.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
+import httpx
+
 from catalog.domain.book import Book
 from catalog.domain.isbn import Isbn13
 from catalog.domain.ports import BookRepository
@@ -51,3 +55,11 @@ class InMemoryBookRepository(BookRepository):
         )
         start = (page - 1) * page_size
         return matched[start : start + page_size], len(matched)
+
+
+@dataclass
+class ApiContext:
+    """Holds the API test client and its backing fake repository for one test."""
+
+    client: httpx.AsyncClient
+    repo: InMemoryBookRepository = field(repr=False)

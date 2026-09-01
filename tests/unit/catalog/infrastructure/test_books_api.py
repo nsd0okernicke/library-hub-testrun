@@ -2,21 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import httpx
 import pytest
 
 from catalog.infrastructure.api.main import create_app
-from tests.unit.catalog.infrastructure.fakes import InMemoryBookRepository as FakeRepository
-
-
-@dataclass
-class ApiContext:
-    """Holds the client and its backing fake repository for one test."""
-
-    client: httpx.AsyncClient
-    repo: FakeRepository = field(repr=False)
+from tests.unit.catalog.infrastructure.fakes import (
+    ApiContext,
+)
+from tests.unit.catalog.infrastructure.fakes import (
+    InMemoryBookRepository as FakeRepository,
+)
 
 
 @pytest.fixture()
