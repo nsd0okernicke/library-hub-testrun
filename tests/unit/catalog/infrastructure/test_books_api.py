@@ -7,26 +7,8 @@ from dataclasses import dataclass, field
 import httpx
 import pytest
 
-from catalog.domain.book import Book
-from catalog.domain.isbn import Isbn13
-from catalog.domain.ports import BookRepository
 from catalog.infrastructure.api.main import create_app
-
-
-class FakeRepository(BookRepository):
-    """In-memory BookRepository for API-layer unit tests."""
-
-    def __init__(self) -> None:
-        self._books: dict[str, Book] = {}
-
-    async def save(self, book: Book) -> None:
-        self._books[book.isbn.digits] = book
-
-    async def find_by_isbn(self, isbn: Isbn13) -> Book | None:
-        return self._books.get(isbn.digits)
-
-    async def count(self) -> int:
-        return len(self._books)
+from tests.unit.catalog.infrastructure.fakes import InMemoryBookRepository as FakeRepository
 
 
 @dataclass

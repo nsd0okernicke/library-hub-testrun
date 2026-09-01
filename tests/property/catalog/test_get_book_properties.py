@@ -11,7 +11,7 @@ from hypothesis import strategies as st
 from catalog.application.get_book import BookNotFound, GetBook
 from catalog.domain.book import Book
 from catalog.domain.isbn import InvalidIsbn, Isbn13
-from catalog.domain.ports import BookRepository
+from tests.unit.catalog.infrastructure.fakes import InMemoryBookRepository as DictRepository
 
 
 def check_digit(first_12: str) -> str:
@@ -22,22 +22,6 @@ def check_digit(first_12: str) -> str:
 
 digits12 = st.text(alphabet=string.digits, min_size=12, max_size=12)
 dash_positions = st.lists(st.integers(0, 12), max_size=4)
-
-
-class DictRepository(BookRepository):
-    """Minimal in-memory repository for property tests."""
-
-    def __init__(self) -> None:
-        self._books: dict[str, Book] = {}
-
-    async def save(self, book: Book) -> None:
-        self._books[book.isbn.digits] = book
-
-    async def find_by_isbn(self, isbn: Isbn13) -> Book | None:
-        return self._books.get(isbn.digits)
-
-    async def count(self) -> int:
-        return len(self._books)
 
 
 def _hyphenate(raw: str, positions: list[int]) -> str:

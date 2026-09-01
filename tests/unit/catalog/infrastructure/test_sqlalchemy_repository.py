@@ -67,3 +67,67 @@ class TestSqlAlchemyBookRepository:
         assert found is not None
         assert found.stock == 7
         assert found.title == "The Hobbit (reissue)"
+
+
+class TestSqlAlchemyBookRepositorySearch:
+    async def _seed(self, repo: SqlAlchemyBookRepository) -> None:
+        for isbn, title, author, genre, stock in (
+            ("978-3-16-148410-0", "Dune", "Frank Herbert", "Science Fiction", 7),
+            ("978-3-16-148411-7", "Emma", "Jane Austen", "Novel", 1),
+            ("978-3-16-148412-4", "Sapiens", "Y. N. Harari", "Non-fiction", 4),
+            ("978-3-16-148413-1", "The Hobbit", "J.R.R. Tolkien", "Fantasy", 5),
+        ):
+            await repo.save(
+                sample_book(isbn=isbn, title=title, author=author, genre=genre, stock=stock)
+            )
+
+    @pytest.mark.asyncio
+    async def test_no_filters_returns_everything_ordered_by_title(self, repo) -> None:
+        await self._seed(repo)
+        entries, total = await repo.search(None, None, None, 1, 20)
+        assert total == 4
+        assert [b.title for b in entries] == ["Dune", "Emma", "Sapiens", "The Hobbit"]
+
+    @pytest.mark.asyncio
+    async def test_each_filter_matches_case_insensitive_substring(self, repo) -> None:
+        await self._seed(repo)
+        entries, total = await repo.search("HOBBIT", None, None, 1, 20)
+        assert (total, [b.title for b in entries]) == (1, ["The Hobbit"])
+        entries, total = await repo.search(None, "Tolkien", None, 1, 20)
+        assert (total, [b.title for b in entries]) == (1, ["The Hobbit"])
+        entries, total = await repo.search(None, None, "fiction", 1, 20)
+        assert (total, [b.title for b in entries]) == (2, ["Dune", "Sapiens"])
+
+    @pytest.mark.asyncio
+    async def test_filters_combine_with_and(self, repo) -> None:
+        await self._seed(repo)
+        entries, total = await repo.search("Dune", "Herbert", "Science Fiction", 1, 20)
+        assert (total, [b.title for b in entries]) == (1, ["Dune"])
+        entries, total = await repo.search("Dune", None, "Fantasy", 1, 20)
+        assert (total, entries) == (0, [])
+
+    @pytest.mark.asyncio
+    async def test_pagination_slices_the_title_ordered_matches(self, repo) -> None:
+        await self._seed(repo)
+        entries, total = await repo.search(None, None, None, 2, 2)
+        assert total == 4
+        assert [b.title for b in entries] == ["Sapiens", "The Hobbit"]
+
+    @pytest.mark.asyncio
+    async def test_page_beyond_last_match_returns_empty_list_with_full_total(self, repo) -> None:
+        await self._seed(repo)
+        entries, total = await repo.search(None, None, None, 3, 2)
+        assert (entries, total) == ([], 4)
+
+    @pytest.mark.asyncio
+    async def test_ordering_is_case_sensitive_ascending(self, repo) -> None:
+        await repo.save(sample_book(isbn="978-3-16-148410-0", title="apple"))
+        await repo.save(sample_book(isbn="978-3-16-148411-7", title="Apple"))
+        entries, total = await repo.search(None, None, None, 1, 20)
+        assert total == 2
+        assert [b.title for b in entries] == ["Apple", "apple"]
+
+    @pytest.mark.asyncio
+    async def test_search_on_empty_catalog(self, repo) -> None:
+        entries, total = await repo.search("Dune", None, None, 1, 20)
+        assert (entries, total) == ([], 0)
