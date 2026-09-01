@@ -1,0 +1,102 @@
+"""Acceptance test fixtures for the catalog service.
+
+Uses Testcontainers to start a real PostgreSQL, wires the production
+FastAPI app to it, and exposes an httpx ASGI client for the steps.
+The books table is truncated between scenarios for isolation.
+"""
+
+from __future__ import annotations
+
+import logging
+import shutil
+import subprocess
+from collections.abc import Iterator
+
+import httpx
+import pytest
+import pytest_asyncio
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from testcontainers.postgres import PostgresContainer
+
+from catalog.infrastructure.api.main import create_app
+from catalog.infrastructure.db.book_repository import SqlAlchemyBookRepository
+
+logger = logging.getLogger("catalog.acceptance")
+
+
+def _docker_available() -> bool:
+    """Probe for a reachable container engine before the suite runs."""
+    if shutil.which("docker") is None:
+        return False
+    probe = subprocess.run(
+        ["docker", "info"],
+        capture_output=True,
+        timeout=20,
+    )
+    return probe.returncode == 0
+
+
+@pytest.fixture(scope="session")
+def docker_ok() -> bool:
+    return _docker_available()
+
+
+@pytest.fixture(scope="session")
+def postgres_container(docker_ok: bool) -> Iterator[PostgresContainer]:
+    """Start one shared PostgreSQL container for the whole acceptance session."""
+    if not docker_ok:
+        pytest.skip("container engine unavailable; acceptance suite skipped")
+    container = PostgresContainer("postgres:16-alpine")
+    with container:
+        yield container
+
+
+def _asyncpg_url(container: PostgresContainer) -> str:
+    """Build an asyncpg connection URL for the Testcontainers Postgres."""
+    host = container.get_container_host_ip()
+    port = container.get_exposed_port(5432)
+    return (
+        f"postgresql+asyncpg://{container.username}:{container.password}"
+        f"@{host}:{port}/{container.dbname}"
+    )
+
+
+@pytest_asyncio.fixture()
+async def catalog_engine(postgres_container: PostgresContainer):
+    """Yield an async engine bound to the shared catalog Postgres."""
+    engine = create_async_engine(_asyncpg_url(postgres_container))
+    yield engine
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture()
+async def repository(catalog_engine):
+    repo = SqlAlchemyBookRepository(catalog_engine)
+    await repo.create_all()
+    yield repo
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _truncate_books(repository, catalog_engine):
+    """Reset the catalog before and after each scenario."""
+    async with catalog_engine.begin() as conn:
+        await conn.execute(text("TRUNCATE books RESTART IDENTITY CASCADE"))
+    yield
+    async with catalog_engine.begin() as conn:
+        await conn.execute(text("TRUNCATE books RESTART IDENTITY CASCADE"))
+
+
+@pytest_asyncio.fixture()
+async def client(repository):
+    """ASGI client bound to the production app wired to the container DB."""
+    app = create_app(repository)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://catalog.test") as c:
+        yield c
+
+
+@pytest.fixture()
+def context() -> dict[str, object]:
+    """Mutable per-scenario state shared between step definitions."""
+    return {}
