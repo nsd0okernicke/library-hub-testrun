@@ -33,6 +33,17 @@ class BookResponse(BaseModel):
     stock: int
 
 
+class AvailabilityResponse(BaseModel):
+    """Response for GET /books/{isbn}/availability (CAT-2).
+
+    Exactly two fields: the normalized ISBN and the current available
+    stock count. No other book metadata.
+    """
+
+    isbn: str
+    available_count: int
+
+
 class SearchResponse(BaseModel):
     """Response for GET /books: one page of matches plus the total count."""
 
