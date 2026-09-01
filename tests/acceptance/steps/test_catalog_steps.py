@@ -1,12 +1,18 @@
 """Step definitions for features/create_book.feature (CAT-3).
 
 Every step drives the production app (``create_app``) through HTTP and
-asserts state through the ``BookRepository`` port. ISBNs appear quoted in
-plain scenarios and unquoted in the scenario outline, so isbn parameters
-use optional-quote regexes (``parsers.re``).
+asserts state through the ``BookRepository`` port. The ``client`` /
+``repository`` / ``loop`` fixtures come from ``conftest.py``.
+pytest-bdd 8 has no async support, so steps are synchronous and run their
+async work on the shared function-scoped ``loop`` fixture (which the async
+resources were created on). ISBNs appear quoted in plain scenarios and
+unquoted in the scenario outline, so isbn parameters use optional-quote
+regexes (``parsers.re``).
 """
 
 from __future__ import annotations
+
+import asyncio
 
 import httpx
 from pytest_bdd import given, parsers, scenarios, then, when
@@ -44,7 +50,8 @@ def catalog_running(context: dict[str, object], client: httpx.AsyncClient) -> No
         r'genre "(?P<genre>[^"]+)" and initial stock (?P<stock>-?\d+)'
     )
 )
-async def create_book(
+def create_book(
+    loop: asyncio.AbstractEventLoop,
     context: dict[str, object],
     isbn: str,
     title: str,
@@ -54,8 +61,8 @@ async def create_book(
 ) -> None:
     client: httpx.AsyncClient = context["client"]
     context["isbn"] = isbn
-    context["last_response"] = await client.post(
-        "/books", json=_payload(isbn, title, author, genre, stock)
+    context["last_response"] = loop.run_until_complete(
+        client.post("/books", json=_payload(isbn, title, author, genre, stock))
     )
 
 
@@ -66,7 +73,8 @@ async def create_book(
         r'genre "(?P<genre>[^"]+)" and initial stock (?P<stock>-?\d+) without a title'
     )
 )
-async def create_book_without_title(
+def create_book_without_title(
+    loop: asyncio.AbstractEventLoop,
     context: dict[str, object],
     isbn: str,
     author: str,
@@ -75,48 +83,64 @@ async def create_book_without_title(
 ) -> None:
     client: httpx.AsyncClient = context["client"]
     context["isbn"] = isbn
-    context["last_response"] = await client.post(
-        "/books", json=_payload(isbn, None, author, genre, stock)
+    context["last_response"] = loop.run_until_complete(
+        client.post("/books", json=_payload(isbn, None, author, genre, stock))
     )
 
 
 @given(parsers.parse('a book with isbn "{isbn}" exists in the catalog'))
-async def existing_book(context: dict[str, object], isbn: str, repository) -> None:
-    await repository.save(
-        Book(
-            isbn=Isbn13(isbn),
-            title="Existing Book",
-            author="Some Author",
-            genre="Mystery",
-            description="",
-            stock=1,
+def existing_book(
+    loop: asyncio.AbstractEventLoop,
+    context: dict[str, object],
+    isbn: str,
+    repository,
+) -> None:
+    loop.run_until_complete(
+        repository.save(
+            Book(
+                isbn=Isbn13(isbn),
+                title="Existing Book",
+                author="Some Author",
+                genre="Mystery",
+                description="",
+                stock=1,
+            )
         )
     )
 
 
 @then(parsers.re(r'the catalog contains a book with isbn "?(?P<isbn>[^"]+)"?'))
-async def catalog_contains_isbn(context: dict[str, object], isbn: str, repository) -> None:
-    found = await repository.find_by_isbn(Isbn13(isbn))
+def catalog_contains_isbn(
+    loop: asyncio.AbstractEventLoop, context: dict[str, object], isbn: str, repository
+) -> None:
+    found = loop.run_until_complete(repository.find_by_isbn(Isbn13(isbn)))
     assert found is not None, f"expected book {isbn} in catalog"
 
 
 @then(parsers.parse("the book's stock count is {stock}"), converters={"stock": int})
-async def book_stock(context: dict[str, object], stock: int, repository) -> None:
+def book_stock(
+    loop: asyncio.AbstractEventLoop,
+    context: dict[str, object],
+    stock: int,
+    repository,
+) -> None:
     isbn = str(context["isbn"])
-    found = await repository.find_by_isbn(Isbn13(isbn))
+    found = loop.run_until_complete(repository.find_by_isbn(Isbn13(isbn)))
     assert found is not None, f"expected book {isbn} in catalog"
     assert found.stock == stock, f"expected stock {stock}, got {found.stock}"
 
 
 @then("the book's description is empty")
-async def book_description_empty(context: dict[str, object], repository) -> None:
-    found = await repository.find_by_isbn(Isbn13(str(context["isbn"])))
+def book_description_empty(
+    loop: asyncio.AbstractEventLoop, context: dict[str, object], repository
+) -> None:
+    found = loop.run_until_complete(repository.find_by_isbn(Isbn13(str(context["isbn"]))))
     assert found is not None
     assert found.description == ""
 
 
 @then(parsers.parse("the creation is rejected with status {status}"), converters={"status": int})
-async def rejected_with_status(context: dict[str, object], status: int) -> None:
+def rejected_with_status(context: dict[str, object], status: int) -> None:
     response: httpx.Response = context["last_response"]
     assert (
         response.status_code == status
@@ -124,19 +148,23 @@ async def rejected_with_status(context: dict[str, object], status: int) -> None:
 
 
 @then(parsers.re(r'the catalog still contains exactly one book with isbn "?(?P<isbn>[^"]+)"?'))
-async def exactly_one_book(context: dict[str, object], isbn: str, repository) -> None:
-    found = await repository.find_by_isbn(Isbn13(isbn))
-    assert found is not None, f"expected one book {isbn} in catalog"
-    assert await repository.count() == 1, "expected exactly one book in catalog"
+def exactly_one_book(
+    loop: asyncio.AbstractEventLoop, context: dict[str, object], isbn: str, repository
+) -> None:
+    found = loop.run_until_complete(repository.find_by_isbn(Isbn13(isbn)))
+    assert found is not None, f"expected book {isbn} in catalog"
+    assert loop.run_until_complete(repository.count()) == 1, "expected exactly one book in catalog"
 
 
 @then(parsers.re(r'the catalog contains no book with isbn "?(?P<isbn>[^"]+)"?'))
-async def no_book(context: dict[str, object], isbn: str, repository) -> None:
+def no_book(
+    loop: asyncio.AbstractEventLoop, context: dict[str, object], isbn: str, repository
+) -> None:
     # Invalid ISBNs (e.g. "12345") cannot be looked up as ISBN-13, so the
     # catalog must be empty in total in that case.
     try:
-        found = await repository.find_by_isbn(Isbn13(isbn))
+        found = loop.run_until_complete(repository.find_by_isbn(Isbn13(isbn)))
     except InvalidIsbn:
-        assert await repository.count() == 0, "expected an empty catalog"
+        assert loop.run_until_complete(repository.count()) == 0, "expected an empty catalog"
         return
     assert found is None, f"expected no book {isbn} in catalog"

@@ -3,18 +3,25 @@
 Uses Testcontainers to start a real PostgreSQL, wires the production
 FastAPI app to it, and exposes an httpx ASGI client for the steps.
 The books table is truncated between scenarios for isolation.
+
+pytest-bdd has no async support: step definitions run synchronously.
+The whole async stack (SQLAlchemy engine, httpx client, app) is therefore
+driven on a single function-scoped event loop (``loop``) that both the
+fixtures and the step definitions share, and is torn down before the loop
+closes.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import shutil
 import subprocess
 from collections.abc import Iterator
+from typing import Any
 
 import httpx
 import pytest
-import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.postgres import PostgresContainer
@@ -52,6 +59,14 @@ def postgres_container(docker_ok: bool) -> Iterator[PostgresContainer]:
         yield container
 
 
+@pytest.fixture()
+def loop() -> Iterator[asyncio.AbstractEventLoop]:
+    """One event loop per test, shared by fixtures and (sync) BDD steps."""
+    loop = asyncio.new_event_loop()
+    yield loop
+    loop.close()
+
+
 def _asyncpg_url(container: PostgresContainer) -> str:
     """Build an asyncpg connection URL for the Testcontainers Postgres."""
     host = container.get_container_host_ip()
@@ -62,38 +77,48 @@ def _asyncpg_url(container: PostgresContainer) -> str:
     )
 
 
-@pytest_asyncio.fixture()
-async def catalog_engine(postgres_container: PostgresContainer):
+@pytest.fixture()
+def catalog_engine(loop: asyncio.AbstractEventLoop, postgres_container: PostgresContainer):
     """Yield an async engine bound to the shared catalog Postgres."""
     engine = create_async_engine(_asyncpg_url(postgres_container))
     yield engine
-    await engine.dispose()
+    loop.run_until_complete(engine.dispose())
 
 
-@pytest_asyncio.fixture()
-async def repository(catalog_engine):
+@pytest.fixture()
+def repository(loop: asyncio.AbstractEventLoop, catalog_engine) -> SqlAlchemyBookRepository:
     repo = SqlAlchemyBookRepository(catalog_engine)
-    await repo.create_all()
-    yield repo
+    loop.run_until_complete(repo.create_all())
+    return repo
 
 
-@pytest_asyncio.fixture(autouse=True)
-async def _truncate_books(repository, catalog_engine):
+@pytest.fixture(autouse=True)
+def _truncate_books(
+    loop: asyncio.AbstractEventLoop,
+    repository: SqlAlchemyBookRepository,
+    catalog_engine: Any,
+) -> Iterator[None]:
     """Reset the catalog before and after each scenario."""
-    async with catalog_engine.begin() as conn:
-        await conn.execute(text("TRUNCATE books RESTART IDENTITY CASCADE"))
+
+    async def _truncate() -> None:
+        async with catalog_engine.begin() as conn:
+            await conn.execute(text("TRUNCATE books RESTART IDENTITY CASCADE"))
+
+    loop.run_until_complete(_truncate())
     yield
-    async with catalog_engine.begin() as conn:
-        await conn.execute(text("TRUNCATE books RESTART IDENTITY CASCADE"))
+    loop.run_until_complete(_truncate())
 
 
-@pytest_asyncio.fixture()
-async def client(repository):
+@pytest.fixture()
+def client(
+    loop: asyncio.AbstractEventLoop, repository: SqlAlchemyBookRepository
+) -> Iterator[httpx.AsyncClient]:
     """ASGI client bound to the production app wired to the container DB."""
     app = create_app(repository)
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://catalog.test") as c:
-        yield c
+    c = httpx.AsyncClient(transport=transport, base_url="http://catalog.test")
+    yield c
+    loop.run_until_complete(c.aclose())
 
 
 @pytest.fixture()
