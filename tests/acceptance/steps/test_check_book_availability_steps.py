@@ -67,9 +67,7 @@ def check_availability(
     loop: asyncio.AbstractEventLoop, context: dict[str, object], isbn: str
 ) -> None:
     client: httpx.AsyncClient = context["client"]
-    context["last_response"] = loop.run_until_complete(
-        client.get(f"/books/{isbn}/availability")
-    )
+    context["last_response"] = loop.run_until_complete(client.get(f"/books/{isbn}/availability"))
 
 
 @then(parsers.parse("the response has status {status}"), converters={"status": int})
@@ -97,6 +95,7 @@ def response_available_count(context: dict[str, object], stock: int) -> None:
 @then("the response contains exactly the fields isbn and available_count")
 def response_exactly_two_fields(context: dict[str, object]) -> None:
     body: dict[str, object] = context["last_response"].json()  # type: ignore[union-attr]
-    assert (
-        set(body) == {"isbn", "available_count"}
-    ), f"expected exactly isbn and available_count, got {sorted(body)}"
+    assert set(body) == {
+        "isbn",
+        "available_count",
+    }, f"expected exactly isbn and available_count, got {sorted(body)}"
