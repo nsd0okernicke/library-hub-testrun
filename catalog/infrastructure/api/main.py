@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from catalog.application.create_book import DuplicateIsbn, InvalidBookInput
 from catalog.application.get_book import BookNotFound
+from catalog.application.search_books import InvalidSearchQuery
 from catalog.domain.ports import BookRepository
 from catalog.infrastructure.api.routers.books import router as books_router
 from catalog.infrastructure.config.settings import CatalogSettings
@@ -45,6 +46,10 @@ def create_app(repository: BookRepository) -> FastAPI:
     @app.exception_handler(BookNotFound)
     async def book_not_found(request: Request, exc: BookNotFound) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(InvalidSearchQuery)
+    async def invalid_search_query(request: Request, exc: InvalidSearchQuery) -> JSONResponse:
+        return JSONResponse(status_code=400, content={"detail": str(exc)})
 
     return app
 

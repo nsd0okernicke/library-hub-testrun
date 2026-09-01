@@ -31,3 +31,12 @@ class BookResponse(BaseModel):
     genre: str
     description: str
     stock: int
+
+
+class SearchResponse(BaseModel):
+    """Response for GET /books: one page of matches plus the total count."""
+
+    total: int
+    page: int
+    page_size: int
+    results: list[BookResponse]
