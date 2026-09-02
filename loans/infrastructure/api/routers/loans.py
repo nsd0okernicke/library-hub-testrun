@@ -1,5 +1,5 @@
 """Loans router for the loan service API (LOAN-1: borrow, LOAN-2: view by id,
-LOAN-3: list a user's loans)."""
+LOAN-3: list a user's loans, LOAN-4: return)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request, status
 from loans.application.borrow_book import BorrowBook
 from loans.application.get_loan import GetLoan
 from loans.application.list_user_loans import ListUserLoans
+from loans.application.return_book import ReturnBook
 from loans.domain.loan import Loan
 from loans.domain.ports import EventPublisher, LoanRepository, UserRepository
 from loans.infrastructure.api.schemas import (
@@ -108,6 +109,27 @@ async def list_user_loans(
         page_size=loan_page.page_size,
         results=[to_detail_response(loan) for loan in loan_page.entries],
     )
+
+
+@router.post(
+    "/loans/{loan_id}/return",
+    response_model=LoanDetailResponse,
+    summary="Return a borrowed book (LOAN-4)",
+)
+async def return_book(loan_id: str, request: Request) -> LoanDetailResponse:
+    """Return a borrowed book with no request body.
+
+    Only a loan whose status is ACTIVE can be returned: it transitions to
+    RETURNED, keeps the due date it carried as an ACTIVE loan, and the loan
+    service publishes the BookReturned event. A PENDING, REJECTED or already
+    RETURNED loan is rejected with 409 and no event; an unknown loan id is
+    rejected with 404 and no event. The due date plays no part in the
+    decision: past and future due dates are returned the same way.
+    """
+    loans: LoanRepository = get_loan_repository(request)
+    events: EventPublisher = get_event_publisher(request)
+    loan = await ReturnBook(loans, events)(loan_id)
+    return to_detail_response(loan)
 
 
 @router.get(
