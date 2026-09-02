@@ -7,6 +7,7 @@ from typing import cast
 
 from fastapi import APIRouter, Request, status
 
+from catalog.application.add_stock import AddStock
 from catalog.application.check_book_availability import CheckBookAvailability
 from catalog.application.create_book import CreateBook
 from catalog.application.get_book import GetBook
@@ -14,6 +15,7 @@ from catalog.application.search_books import SearchBooks
 from catalog.domain.book import Book
 from catalog.domain.ports import BookRepository
 from catalog.infrastructure.api.schemas import (
+    AddStockCountRequest,
     AvailabilityResponse,
     BookResponse,
     CreateBookRequest,
@@ -121,6 +123,29 @@ async def check_book_availability(
     return AvailabilityResponse(
         isbn=availability.isbn.digits, available_count=availability.available_count
     )
+
+
+@router.post(
+    "/books/{isbn}/stock",
+    response_model=AvailabilityResponse,
+    summary="Add copies to a book's stock (CAT-6)",
+)
+async def add_stock(
+    isbn: str,
+    payload: AddStockCountRequest,
+    request: Request,
+) -> AvailabilityResponse:
+    """Add copies to a book's stock (internal operations surface).
+
+    Returns 200 with exactly two fields: the normalized 13-digit ISBN
+    and the book's new stock count. An invalid count (not an integer >=
+    1) or an invalid ISBN-13 returns 400; a valid ISBN with no catalog
+    book returns 404 and no book is created. Every rejected request
+    changes no stock.
+    """
+    repository: BookRepository = get_repository(request)
+    result = await AddStock(repository)(isbn, payload.count)
+    return AvailabilityResponse(isbn=result.isbn.digits, available_count=result.available_count)
 
 
 @router.get(
