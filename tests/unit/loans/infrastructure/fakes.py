@@ -67,5 +67,17 @@ class InMemoryLoanRepository(LoanRepository):
         ]
         return sorted(matches, key=lambda loan: loan.loan_id)
 
+    async def list_for_user(
+        self, user_id: str, page: int, page_size: int
+    ) -> tuple[list[Loan], int]:
+        """Port semantics: created_at descending, loan_id ascending on ties."""
+        matches = [loan for loan in self._loans.values() if loan.user_id == user_id]
+        # Two stable sorts encode "created_at desc, then loan_id asc": the
+        # second (primary) sort preserves the first (tiebreak) on ties.
+        ordered = sorted(matches, key=lambda loan: loan.loan_id)
+        ordered = sorted(ordered, key=lambda loan: loan.created_at, reverse=True)
+        start = (page - 1) * page_size
+        return ordered[start : start + page_size], len(matches)
+
     async def count(self) -> int:
         return len(self._loans)
