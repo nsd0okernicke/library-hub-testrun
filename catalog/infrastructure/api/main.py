@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from catalog.application.add_stock import InvalidStockInput
 from catalog.application.book_returned import BookReturned
 from catalog.application.create_book import DuplicateIsbn, InvalidBookInput
 from catalog.application.get_book import BookNotFound
@@ -63,6 +64,10 @@ def create_app(
 
     @app.exception_handler(InvalidSearchQuery)
     async def invalid_search_query(request: Request, exc: InvalidSearchQuery) -> JSONResponse:
+        return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+    @app.exception_handler(InvalidStockInput)
+    async def invalid_stock_input(request: Request, exc: InvalidStockInput) -> JSONResponse:
         return JSONResponse(status_code=400, content={"detail": str(exc)})
 
     return app
