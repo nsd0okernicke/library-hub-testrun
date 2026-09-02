@@ -56,7 +56,7 @@ show_missing = true
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-packages = ["catalog"]  # add "loans" once the loan context lands
+packages = ["catalog", "loans"]
 
 [tool.ruff]
 line-length = 100
@@ -72,7 +72,7 @@ line-length = 100
 max_examples = 200
 
 [tool.importlinter]
-root_packages = ["catalog"]
+root_packages = ["catalog", "loans"]
 
 [[tool.importlinter.contracts]]
 name = "Catalog hexagonal layering: infrastructure > application > domain"
@@ -81,4 +81,13 @@ layers = [
     "catalog.infrastructure",
     "catalog.application",
     "catalog.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Loan service hexagonal layering: infrastructure > application > domain"
+type = "layers"
+layers = [
+    "loans.infrastructure",
+    "loans.application",
+    "loans.domain",
 ]
