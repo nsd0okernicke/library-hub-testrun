@@ -42,6 +42,6 @@ def test_port_abstract_method_sets() -> None:
 def test_port_annotations_evaluate() -> None:
     """All port signature annotations must be valid type expressions."""
     for port in (LoanRepository, EventPublisher, UserRepository):
-        for name, method in vars(port).items():
+        for _name, method in vars(port).items():
             if callable(method):
                 typing.get_type_hints(method)
