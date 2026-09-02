@@ -13,6 +13,7 @@ class LoanStatus(str, Enum):
     PENDING = "PENDING"
     ACTIVE = "ACTIVE"
     REJECTED = "REJECTED"
+    RETURNED = "RETURNED"
 
 
 class InvalidLoan(ValueError):
@@ -60,3 +61,11 @@ class Loan:
         """
         self.status = LoanStatus.REJECTED
         self.due_date = None
+
+    def return_book(self) -> None:
+        """Transition an ACTIVE loan to RETURNED (LOAN-4).
+
+        The loan keeps the due date it carried as an ACTIVE loan; the due
+        date plays no part in the decision to return.
+        """
+        self.status = LoanStatus.RETURNED

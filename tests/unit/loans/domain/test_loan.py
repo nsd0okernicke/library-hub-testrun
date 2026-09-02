@@ -59,3 +59,28 @@ class TestLoanTransitions:
         loan.reject()
         assert loan.status == LoanStatus.REJECTED
         assert loan.due_date is None
+
+
+class TestLoanReturn:
+    def test_returned_is_a_loan_status(self) -> None:
+        assert LoanStatus.RETURNED.value == "RETURNED"
+
+    def test_return_book_transitions_active_to_returned(self) -> None:
+        loan = Loan(loan_id="l", user_id="u", isbn="i")
+        due = datetime(2026, 9, 30, tzinfo=timezone.utc)
+        loan.activate(due)
+        loan.return_book()
+        assert loan.status == LoanStatus.RETURNED
+
+    def test_return_book_keeps_the_due_date(self) -> None:
+        loan = Loan(loan_id="l", user_id="u", isbn="i")
+        due = datetime(2026, 9, 30, tzinfo=timezone.utc)
+        loan.activate(due)
+        loan.return_book()
+        assert loan.due_date == due
+
+    def test_return_book_keeps_identity_fields(self) -> None:
+        loan = Loan(loan_id="l", user_id="u", isbn="i")
+        loan.activate(datetime(2026, 9, 30, tzinfo=timezone.utc))
+        loan.return_book()
+        assert (loan.loan_id, loan.user_id, loan.isbn) == ("l", "u", "i")

@@ -28,3 +28,14 @@ class InMemoryEventPublisher(EventPublisher):
         if loan_id is None:
             return list(self.events)
         return [e for e in self.events if e["loan_id"] == loan_id]
+
+    async def publish_book_returned(self, loan_id: str, isbn: str) -> None:
+        """Record a BookReturned event in the log (LOAN-4)."""
+        self.events.append({"type": "book_returned", "loan_id": loan_id, "isbn": isbn})
+
+    def book_returned_events(self, loan_id: str | None = None) -> list[dict[str, str]]:
+        """Return published BookReturned events, optionally for one loan."""
+        matches = [e for e in self.events if e["type"] == "book_returned"]
+        if loan_id is None:
+            return matches
+        return [e for e in matches if e["loan_id"] == loan_id]
