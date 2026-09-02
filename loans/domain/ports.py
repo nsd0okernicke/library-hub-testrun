@@ -44,6 +44,14 @@ class EventPublisher(ABC):
     async def publish_loan_request(self, loan_id: str, user_id: str, isbn: str) -> None:
         """Publish a loan request event for a newly persisted loan."""
 
+    @abstractmethod
+    async def publish_book_returned(self, loan_id: str, isbn: str) -> None:
+        """Publish a BookReturned event for a loan that moved to RETURNED (LOAN-4).
+
+        Carries the loan's isbn and loan_id — the same event the catalog
+        service consumes to increase stock.
+        """
+
 
 class UserRepository(ABC):
     """Port for persisting and querying loan-service users."""

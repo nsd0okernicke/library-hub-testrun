@@ -15,6 +15,7 @@ from loans.application.create_user import DuplicateEmail, InvalidUserInput
 from loans.application.get_loan import LoanNotFound
 from loans.application.list_user_loans import InvalidLoanQuery
 from loans.application.reservation_result import ReservationResult
+from loans.application.return_book import LoanNotReturnable
 from loans.domain.ports import EventPublisher, LoanRepository, UserRepository
 from loans.infrastructure.api.routers.loans import router as loans_router
 from loans.infrastructure.api.routers.users import router as users_router
@@ -79,5 +80,9 @@ def create_app(
     @app.exception_handler(LoanNotFound)
     async def loan_not_found(request: Request, exc: LoanNotFound) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(LoanNotReturnable)
+    async def loan_not_returnable(request: Request, exc: LoanNotReturnable) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     return app
