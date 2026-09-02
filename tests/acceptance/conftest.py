@@ -22,12 +22,16 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.postgres import PostgresContainer
 
 from catalog.infrastructure.api.main import create_app
 from catalog.infrastructure.db.book_repository import SqlAlchemyBookRepository
+from catalog.infrastructure.db.processed_loan_repository import (
+    SqlAlchemyProcessedLoanIdRepository,
+)
 
 logger = logging.getLogger("catalog.acceptance")
 
@@ -92,17 +96,28 @@ def repository(loop: asyncio.AbstractEventLoop, catalog_engine) -> SqlAlchemyBoo
     return repo
 
 
+@pytest.fixture()
+def loan_returns(
+    loop: asyncio.AbstractEventLoop, catalog_engine, repository
+) -> SqlAlchemyProcessedLoanIdRepository:
+    """Processed-loan-return port on the shared catalog Postgres."""
+    return SqlAlchemyProcessedLoanIdRepository(catalog_engine)
+
+
 @pytest.fixture(autouse=True)
 def _truncate_books(
     loop: asyncio.AbstractEventLoop,
     repository: SqlAlchemyBookRepository,
+    loan_returns: SqlAlchemyProcessedLoanIdRepository,
     catalog_engine: Any,
 ) -> Iterator[None]:
     """Reset the catalog before and after each scenario."""
 
     async def _truncate() -> None:
         async with catalog_engine.begin() as conn:
-            await conn.execute(text("TRUNCATE books RESTART IDENTITY CASCADE"))
+            await conn.execute(
+                text("TRUNCATE books, processed_loan_returns RESTART IDENTITY CASCADE")
+            )
 
     loop.run_until_complete(_truncate())
     yield
@@ -110,11 +125,14 @@ def _truncate_books(
 
 
 @pytest.fixture()
-def client(
-    loop: asyncio.AbstractEventLoop, repository: SqlAlchemyBookRepository
-) -> Iterator[httpx.AsyncClient]:
+def app(repository: SqlAlchemyBookRepository, loan_returns) -> FastAPI:
+    """The production catalog app wired to the container DB ports."""
+    return create_app(repository, loan_returns)
+
+
+@pytest.fixture()
+def client(loop: asyncio.AbstractEventLoop, app) -> Iterator[httpx.AsyncClient]:
     """ASGI client bound to the production app wired to the container DB."""
-    app = create_app(repository)
     transport = httpx.ASGITransport(app=app)
     c = httpx.AsyncClient(transport=transport, base_url="http://catalog.test")
     yield c

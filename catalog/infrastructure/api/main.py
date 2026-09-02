@@ -10,19 +10,30 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from catalog.application.book_returned import BookReturned
 from catalog.application.create_book import DuplicateIsbn, InvalidBookInput
 from catalog.application.get_book import BookNotFound
 from catalog.application.search_books import InvalidSearchQuery
-from catalog.domain.ports import BookRepository
+from catalog.domain.ports import BookRepository, ProcessedLoanIdRepository
 from catalog.infrastructure.api.routers.books import router as books_router
 from catalog.infrastructure.config.settings import CatalogSettings
 from catalog.infrastructure.db.book_repository import SqlAlchemyBookRepository
+from catalog.infrastructure.db.processed_loan_repository import (
+    SqlAlchemyProcessedLoanIdRepository,
+)
 
 logger = logging.getLogger("catalog.api")
 
 
-def create_app(repository: BookRepository) -> FastAPI:
-    """Build the catalog FastAPI app wired to the given repository port."""
+def create_app(
+    repository: BookRepository, loan_returns: ProcessedLoanIdRepository | None = None
+) -> FastAPI:
+    """Build the catalog FastAPI app wired to the given repository ports.
+
+    When ``loan_returns`` is given, the :class:`BookReturned` event handler
+    is exposed on ``app.state.book_returned`` for the broker consumer to
+    call; otherwise ``app.state.book_returned`` is ``None``.
+    """
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -33,6 +44,9 @@ def create_app(repository: BookRepository) -> FastAPI:
 
     app = FastAPI(title="Catalog Service", lifespan=lifespan)
     app.state.repository = repository
+    app.state.book_returned = (
+        BookReturned(repository, loan_returns) if loan_returns is not None else None
+    )
     app.include_router(books_router)
 
     @app.exception_handler(InvalidBookInput)
@@ -59,7 +73,8 @@ def build_production_app() -> FastAPI:
     settings = CatalogSettings()
     engine = create_async_engine(settings.database_url)
     repository = SqlAlchemyBookRepository(engine)
-    app = create_app(repository)
+    loan_returns = SqlAlchemyProcessedLoanIdRepository(engine)
+    app = create_app(repository, loan_returns)
     app.state.engine = engine
 
     @app.on_event("shutdown")
