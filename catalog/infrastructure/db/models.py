@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models for the catalog database (books, book_stock)."""
+"""SQLAlchemy ORM models for the catalog database (books, processed_loan_returns)."""
 
 from __future__ import annotations
 
@@ -25,3 +25,15 @@ class BookORM(Base):
     genre: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     stock: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class ProcessedLoanReturnORM(Base):
+    """ORM model for the ``processed_loan_returns`` table.
+
+    One row per loan_id whose BookReturned event was applied, providing
+    at-most-once semantics for redelivered events (CAT-4).
+    """
+
+    __tablename__ = "processed_loan_returns"
+
+    loan_id: Mapped[str] = mapped_column(String(255), primary_key=True)
