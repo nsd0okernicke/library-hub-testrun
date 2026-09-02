@@ -72,7 +72,7 @@ line-length = 100
 max_examples = 200
 
 [tool.importlinter]
-root_packages = ["catalog"]
+root_packages = ["catalog", "loans"]
 
 [[tool.importlinter.contracts]]
 name = "Catalog hexagonal layering: infrastructure > application > domain"
