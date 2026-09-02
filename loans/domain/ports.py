@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 
 from loans.domain.loan import Loan
 from loans.domain.user import User
@@ -31,6 +32,19 @@ class LoanRepository(ABC):
         """Return one page of this user's loans, ordered by created_at
         descending with ties broken by loan_id ascending; the second
         element is the user's total loan count across all pages (LOAN-3)."""
+
+    @abstractmethod
+    async def list_overdue(
+        self, now: datetime, page: int, page_size: int
+    ) -> tuple[list[Loan], int]:
+        """Return one page of overdue loans across every user (LOAN-5).
+
+        A loan is overdue when its status is ACTIVE and its due_date is
+        strictly before ``now`` (a due date equal to ``now`` is not
+        overdue). Entries are ordered by due_date ascending, ties broken
+        by loan_id ascending; the second element is the total overdue
+        count across all pages.
+        """
 
     @abstractmethod
     async def count(self) -> int:
