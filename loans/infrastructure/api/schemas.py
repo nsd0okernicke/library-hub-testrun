@@ -18,6 +18,17 @@ class CreateUserRequest(BaseModel):
     email: str = ""
 
 
+class BorrowBookRequest(BaseModel):
+    """Request body for POST /loans (LOAN-1).
+
+    Both fields default to empty values so a missing field surfaces as a
+    400 from the use case instead of a 422 from schema validation.
+    """
+
+    user_id: str = ""
+    isbn: str = ""
+
+
 class UserResponse(BaseModel):
     """A user as returned by the loan service API.
 
@@ -27,3 +38,16 @@ class UserResponse(BaseModel):
     user_id: str
     name: str
     email: str
+
+
+class LoanResponse(BaseModel):
+    """A loan as returned by the loan service API (LOAN-1).
+
+    Exactly four fields: the generated loan_id, the user_id, the isbn and
+    the loan status.
+    """
+
+    loan_id: str
+    user_id: str
+    isbn: str
+    status: str
