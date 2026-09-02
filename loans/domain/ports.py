@@ -4,7 +4,37 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
+from loans.domain.loan import Loan
 from loans.domain.user import User
+
+
+class LoanRepository(ABC):
+    """Port for persisting and querying loan records (LOAN-1)."""
+
+    @abstractmethod
+    async def save(self, loan: Loan) -> None:
+        """Persist a loan (upsert by loan_id)."""
+
+    @abstractmethod
+    async def find_by_id(self, loan_id: str) -> Loan | None:
+        """Return the loan with this id, or None if it does not exist."""
+
+    @abstractmethod
+    async def find_for_user(self, user_id: str, isbn: str) -> list[Loan]:
+        """Return all loans of this user for this book, sorted by loan_id
+        ascending (may be empty)."""
+
+    @abstractmethod
+    async def count(self) -> int:
+        """Return the total number of loan records."""
+
+
+class EventPublisher(ABC):
+    """Port for publishing loan-service domain events."""
+
+    @abstractmethod
+    async def publish_loan_request(self, loan_id: str, user_id: str, isbn: str) -> None:
+        """Publish a loan request event for a newly persisted loan."""
 
 
 class UserRepository(ABC):
