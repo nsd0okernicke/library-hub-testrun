@@ -115,7 +115,7 @@ If any step takes significantly longer:
 ## Integration with Architect Role
 
 This skill is invoked by `architect.md` immediately before notifying the next role. The architect:
-1. Merges completed refactorer/coder handoffs
+1. Merges completed coder/reviewer handoffs
 2. Applies architectural review
 3. Runs this final verification sequence
 4. Only on pass, commits and notifies downstream roles

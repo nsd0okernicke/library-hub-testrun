@@ -9,6 +9,11 @@
       the WSL" (boxed/mutmut#397). The "one execution environment per worktree" rule below
       forbids the only workaround it offers, so on Windows the two rules together make the
       mutation gate unsatisfiable. `cosmic-ray` runs natively everywhere Kiln does.
+  - Quality gates (Python):
+    - **Dependency scanning** — `pip-audit` (`pip install pip-audit`) or `safety` for known-vulnerability scans.
+    - **Documentation coverage** — `interrogate` (`pip install interrogate`) to check public-interface docstrings.
+    - **Import enforcement** — `import-linter` (`pip install import-linter`) to enforce dependency direction rules (domain must not import infrastructure).
+    - **SAST / security scanning** — `bandit` (`pip install bandit`) for static analysis of changed files.
 - Work in small, reviewable increments.
 - Prefer the simplest design that supports the current behavior and leaves clear options for the next step.
 - Keep tests close to the behavior being changed.

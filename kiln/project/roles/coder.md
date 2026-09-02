@@ -30,13 +30,30 @@ You are the coder.
 - Implement step definitions in the acceptance test directory to execute the specifier's `.feature` files (e.g. pytest-bdd for Python); do not write a parallel per-story test file alongside them.
 - Keep new behavior in testable modules. Put environmentally unsuitable code (DB, queues, HTTP) behind small adapter boundaries.
 
-## Properties and Handoff
+## Pre-Handoff Quality Gates
 
-- Run property tests only when explicitly requested.
+Before committing, run the following quality gates in order. If any gate fails, fix the issue before proceeding to the next.
+
+1. **Unit tests pass** — Run the full unit test suite. All tests must pass.
+2. **Coverage meets threshold** — Use `/coverage-check` to run coverage. Increase coverage where reasonable; the project's threshold is defined in the constitution.
+3. **No structurally duplicated code** — Use DRY guidance (via `/mutation-testing` skill) to identify and reduce structural duplication where reasonable.
+4. **Property-based verification** — Use `/property-test-generator` to assess property-test coverage. Run existing property tests and add new ones for undercovered invariants (domain invariants, round trips, idempotence, parsing/formatting stability). Include property tests in the verification suite as a separate explicit command.
+5. **No known vulnerabilities in dependencies** — Run `pip-audit` or `safety` to scan dependencies for known vulnerabilities. Fix or document findings.
+6. **Public interfaces are documented** — Use `interrogate` to verify that public modules, classes, and functions have docstrings. Add documentation where missing.
+
+## Handoff
+
 - Keep implementation code understandable for handoff: clear names, straightforward control flow, no avoidable duplication in touched code.
-- Leave broad cleanup to the refactorer unless it blocks implementation.
+
+## Acceptance Tests
+
+- Acceptance tests use Testcontainers or similar container-based fixtures, and the agent provider's bash tool has a hard timeout (typically 420 seconds). Container startup alone often exceeds this.
+- Write step definitions for all Gherkin scenarios. Validate correctness by **inspecting the step implementation** — check that each step references production code through port interfaces.
+- Skip running the full acceptance test suite if container startup exceeds the tool timeout. Note "acceptance tests skipped (container startup exceeds provider tool timeout)" in the handoff.
+- Run unit tests and coverage as primary verification. Never pipe test output through `tail` or any buffering command.
 
 ## Non-Ownership
 
-- Do not run mutation, CRAP, or DRY checks (refactorer/architect own these).
+- Do not run mutation tests (architect owns these).
 - Do not run Gherkin acceptance mutation.
+- Do not run import enforcement or SAST scans (architect owns these).

@@ -31,3 +31,6 @@ CLAUDE.md
 AGENTS.md
 .mcp.json
 tmp/
+
+.pi/agents/*-worker.md
+reports/

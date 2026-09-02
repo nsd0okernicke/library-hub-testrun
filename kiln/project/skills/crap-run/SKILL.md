@@ -71,7 +71,7 @@ CRAP = Complexity² × (1 - Coverage%) + Complexity / 2
 - `validate_order` (complexity 4, coverage 100%): CRAP = 16 × 0 + 2 = 2.0
 - `calculate_discount` (complexity 2, coverage 90%): CRAP = 4 × 0.1 + 1 = 1.4
 
-**Acceptable threshold**: CRAP ≤ 6 per function (role-defined; see `refactorer.md`).
+**Acceptable threshold**: CRAP ≤ 6 per function (role-defined; see `coder.md`).
 
 ---
 
@@ -164,7 +164,7 @@ Often the best approach: slightly reduce complexity **and** ensure all branches 
 
 ## Refactorer Responsibility
 
-As the `refactorer` role:
+As the `coder` role (when running CRAP analysis as part of pre-handoff quality gates):
 
 1. **Run radon and coverage on all changed files** (committed in the coder's cycle)
 2. **Identify functions with CRAP > 6**

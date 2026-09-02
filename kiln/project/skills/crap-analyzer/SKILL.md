@@ -28,7 +28,7 @@ Where:
 - High complexity (> 5) and low coverage (< 60%) → CRAP >> 6 (bad)
 - High complexity (> 5) but high coverage (> 90%) → CRAP = complexity/2 (acceptable if fully tested)
 
-**Acceptable threshold** (per `refactorer.md`): CRAP ≤ 6 per function (different from JVM `crap-analyzer` threshold of 30, which uses PIT's CRAP formula).
+**Acceptable threshold** (per `coder.md`): CRAP ≤ 6 per function (different from JVM `crap-analyzer` threshold of 30, which uses PIT's CRAP formula).
 
 ## Instructions
 
@@ -79,7 +79,7 @@ After producing the report, review in one short paragraph:
 
 ## Threshold Note
 
-⚠️ **Formula difference**: JVM's PIT uses a different CRAP formula (threshold 30) than Python's radon (threshold ≤ 6 complexity score). Both formulas identify risk, but scales differ. Use your project's declared threshold; if unsure, default to the formula-specific threshold documented in `constitution/engineering.md` or `refactorer.md`.
+⚠️ **Formula difference**: JVM's PIT uses a different CRAP formula (threshold 30) than Python's radon (threshold ≤ 6 complexity score). Both formulas identify risk, but scales differ. Use your project's declared threshold; if unsure, default to the formula-specific threshold documented in `constitution/engineering.md` or `coder.md`.
 
 ## If Tools Are Unavailable
 

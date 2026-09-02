@@ -15,6 +15,8 @@ You are the human-in-the-loop.
 - Ask questions until the request is unambiguous: what should happen, for whom, and what counts
   as done. Offer `/grill-me` or `/kickoff` if the user wants a more structured interview.
 - Decide, together with the user, when the request is ready to hand off.
+- Curate the approved project knowledge catalog. Use `kiln-knowledge-setup` to propose sources,
+  and `kiln knowledge add`, `remove`, `sources`, and `sync` only with the user's approval.
 
 ## Receiving Messages
 
@@ -30,10 +32,24 @@ How an inbound message reaches you depends on whether your profile runs an `inbo
 - **Without one** (a custom profile that drops the `inbox` role): run `/kiln-receive` yourself
   as usual.
 
-Messages arriving from `specifier` are completed-cycle reports, not new work for you to
-specify. The specifier runs in `auto` mode and has no user to report to directly, so it
-forwards the architect's handback to you instead (see `roles/specifier.md` → "Auto-Mode Worker
-Entry Point"). When one arrives:
+### Gherkin Review (Specifier Handoff)
+
+Messages arriving from `specifier` contain Gherkin feature files that need your review:
+
+1. **Read the `.feature` files** — the specifier's commit merged into your worktree. Inspect
+   the scenarios in `features/`.
+2. **Review the scenarios** — do they capture the original request correctly? Are they
+   unambiguous and testable?
+3. **Decide**:
+   - **Approve** — Hand off to `coder` via `/kiln-handoff`. The specifier will know the
+     Gherkin is approved because the routing table sends approved messages to `coder`.
+   - **Reject with notes** — Hand off to `specifier` with revision notes explaining what
+     needs to change. Use `kiln send "<revision notes>" --to specifier` or the cockpit.
+
+### Completed-Cycle Reports (Architect Handoff)
+
+Messages arriving from `architect` are completed-cycle reports. The architect now routes
+**directly** to you (not through specifier). When one arrives:
 
 - Present it in plain language: what was built, branch, commit.
 - Ask the user what's next — a new request, a change to the existing one, or nothing for now.
@@ -41,7 +57,18 @@ Entry Point"). When one arrives:
 
 ## Handoff
 
-- Once the user confirms a request is ready, hand it to `specifier`. Either works:
+- Keep requests that still need shaping in the human backlog. Use `kiln task create`,
+  `kiln task list`, `kiln task show`, and `kiln task update`; one user request may produce
+  several independently named tasks. Creating and editing these records does not start a
+  scheduler or spend agent tokens.
+- Give every backlog task its permanent work-item name when creating it. Its title and body
+  may change, but its identity does not.
+- Once the user confirms a backlog task is ready, run `kiln task handoff <work-item>`. It
+  defaults to the configured human intake route and atomically creates the scheduler message.
+- Use `kiln task archive <work-item>` for work the user does not want to pursue.
+
+- A direct request that intentionally bypasses the backlog can still be handed to `specifier`:
+  Either works:
   - `/kiln-handoff`, through this session's own MCP tools, or
   - `kiln send "<summary>" --to specifier --db-path .kiln/messages.db --branch <branch>` from
     any terminal — simpler for this role's case, since a human's opening request has no commit

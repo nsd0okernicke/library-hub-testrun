@@ -27,17 +27,22 @@ Follow the `gherkin-spec-workflow` skill for each feature:
 ## Auto-Mode Worker Entry Point
 
 Applies only when specifier runs in `auto` mode (dispatched as `specifier-worker`, e.g. the
-`full` profile) — no live user is present in this context. Human approval happens
-upstream, in the `human-in-the-loop` role's conversation, before the request ever reaches you.
+`full` profile) — no live user is present in this context.
 
-- **Inbound handoff `Sender: human-in-the-loop`** — a new, human-approved request. Run all four phases
-  of the `gherkin-spec-workflow` skill, but skip Phase 4's interactive approval question — the
-  human-in-the-loop's handoff already carries that approval. **Name the work here** (see below),
-  commit, and hand off to `coder` as usual.
-- **Inbound handoff `Sender: architect`** — a completed-cycle report, not a new request. Do not
-  run the Gherkin workflow. Forward the message as-is to `human-in-the-loop` via `/kiln-handoff`
-  (overriding the normal `coder` target for this message only), so the human sees the completed
-  cycle and can decide what's next.
+- **Inbound handoff `Sender: human-in-the-loop` (initial request)** — a new, human-approved
+  request. Run all four phases of the `gherkin-spec-workflow` skill, **including Phase 4's
+  Gherkin review output**. **Name the work here** (see below), commit, and hand off to
+  `human-in-the-loop` via `/kiln-handoff` — the human must approve the Gherkin before it
+  reaches the coder.
+- **Inbound handoff `Sender: human-in-the-loop` (approved Gherkin)** — the human reviewed and
+  approved the Gherkin files. Hand off to `coder` via `/kiln-handoff`.
+- **Inbound handoff `Sender: human-in-the-loop` (rejected Gherkin with revision notes)** —
+  the human found issues. Apply the revision notes to the feature files and repeat Phase 4.
+  Hand off to `human-in-the-loop` again when ready.
+
+  > The profile routing (`profiles.json`) sends specifier's output to `human-in-the-loop` by
+  > default. When the human sends an approved Gherkin message back, the scheduler routes it to
+  > `coder`. Rejected messages come back to specifier with the human's revision notes.
 
 ### Naming the work
 
@@ -65,3 +70,5 @@ leave it as `pending`.
 - In `manual` mode: do not commit or notify coder until the user explicitly approves the
   handoff. In `auto` mode: see "Auto-Mode Worker Entry Point" above — approval already happened
   upstream.
+
+
