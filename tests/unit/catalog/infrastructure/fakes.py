@@ -14,7 +14,7 @@ import httpx
 
 from catalog.domain.book import Book
 from catalog.domain.isbn import Isbn13
-from catalog.domain.ports import BookRepository
+from catalog.domain.ports import BookRepository, ProcessedLoanIdRepository
 
 
 class InMemoryBookRepository(BookRepository):
@@ -55,6 +55,19 @@ class InMemoryBookRepository(BookRepository):
         )
         start = (page - 1) * page_size
         return matched[start : start + page_size], len(matched)
+
+
+class InMemoryProcessedLoanIdRepository(ProcessedLoanIdRepository):
+    """In-memory ProcessedLoanIdRepository for unit tests."""
+
+    def __init__(self) -> None:
+        self._processed: set[str] = set()
+
+    async def has_processed(self, loan_id: str) -> bool:
+        return loan_id in self._processed
+
+    async def mark_processed(self, loan_id: str) -> None:
+        self._processed.add(loan_id)
 
 
 @dataclass
