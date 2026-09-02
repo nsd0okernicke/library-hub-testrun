@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from loans.application.borrow_book import InvalidBorrowInput, UnknownUser
 from loans.application.create_user import DuplicateEmail, InvalidUserInput
+from loans.application.get_loan import LoanNotFound
 from loans.application.reservation_result import ReservationResult
 from loans.domain.ports import EventPublisher, LoanRepository, UserRepository
 from loans.infrastructure.api.routers.loans import router as loans_router
@@ -68,6 +69,10 @@ def create_app(
 
     @app.exception_handler(UnknownUser)
     async def unknown_user(request: Request, exc: UnknownUser) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(LoanNotFound)
+    async def loan_not_found(request: Request, exc: LoanNotFound) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
 
     return app
