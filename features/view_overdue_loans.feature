@@ -42,7 +42,7 @@ Feature: View overdue loans (admin)
     When the overdue loans are requested
     Then the response has status 200
     And the response's total is 2
-    And the response's loan ids are exactly "loan-1002", "loan-1001" in that order
+    And the response's loan ids are exactly "loan-1001", "loan-1002" in that order
 
   Scenario: Overdue loans are ordered by due date ascending, most overdue first
     Given a user with id "user-1001" and email "alice@example.com" exists in the loan service
