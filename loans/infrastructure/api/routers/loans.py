@@ -1,4 +1,4 @@
-"""Loans router for the loan service API (LOAN-1: borrow book)."""
+"""Loans router for the loan service API (LOAN-1: borrow, LOAN-2: view by id)."""
 
 from __future__ import annotations
 
@@ -7,9 +7,14 @@ from typing import cast
 from fastapi import APIRouter, Request, status
 
 from loans.application.borrow_book import BorrowBook
+from loans.application.get_loan import GetLoan
 from loans.domain.loan import Loan
 from loans.domain.ports import EventPublisher, LoanRepository, UserRepository
-from loans.infrastructure.api.schemas import BorrowBookRequest, LoanResponse
+from loans.infrastructure.api.schemas import (
+    BorrowBookRequest,
+    LoanDetailResponse,
+    LoanResponse,
+)
 
 
 def get_users_repository(request: Request) -> UserRepository:
@@ -37,6 +42,17 @@ def to_response(loan: Loan) -> LoanResponse:
     )
 
 
+def to_detail_response(loan: Loan) -> LoanDetailResponse:
+    """Map a domain loan to the five-field API response schema (LOAN-2)."""
+    return LoanDetailResponse(
+        loan_id=loan.loan_id,
+        user_id=loan.user_id,
+        isbn=loan.isbn,
+        status=loan.status.value,
+        due_date=loan.due_date.isoformat() if loan.due_date is not None else None,
+    )
+
+
 router = APIRouter()
 
 
@@ -59,3 +75,21 @@ async def borrow_book(payload: BorrowBookRequest, request: Request) -> LoanRespo
     events: EventPublisher = get_event_publisher(request)
     loan = await BorrowBook(users, loans, events)(user_id=payload.user_id, isbn=payload.isbn)
     return to_response(loan)
+
+
+@router.get(
+    "/loans/{loan_id}",
+    response_model=LoanDetailResponse,
+    summary="View a single loan's current state by loan id (LOAN-2)",
+)
+async def get_loan(loan_id: str, request: Request) -> LoanDetailResponse:
+    """View a single loan's current state by loan id.
+
+    Returns 200 with exactly the fields loan_id, user_id, isbn, status and
+    due_date; due_date is a timestamp for an ACTIVE loan and null for a
+    PENDING or REJECTED loan. A loan id that does not exist in the loan
+    service is rejected with 404 and no loan fields.
+    """
+    loans: LoanRepository = get_loan_repository(request)
+    loan = await GetLoan(loans)(loan_id)
+    return to_detail_response(loan)

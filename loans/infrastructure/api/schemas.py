@@ -51,3 +51,18 @@ class LoanResponse(BaseModel):
     user_id: str
     isbn: str
     status: str
+
+
+class LoanDetailResponse(BaseModel):
+    """A loan as returned by GET /loans/{loan_id} (LOAN-2).
+
+    Exactly five fields: the loan_id, the user_id, the isbn, the current
+    status and the due date (an ISO-8601 timestamp for an ACTIVE loan,
+    null for a PENDING or REJECTED loan).
+    """
+
+    loan_id: str
+    user_id: str
+    isbn: str
+    status: str
+    due_date: str | None
