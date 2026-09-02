@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from datetime import datetime
+
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from loans.domain.loan import Loan, LoanStatus
@@ -72,6 +74,29 @@ class SqlAlchemyLoanRepository(LoanRepository):
                 select(LoanORM)
                 .where(where)
                 .order_by(LoanORM.created_at.desc(), LoanORM.loan_id)
+                .limit(page_size)
+                .offset((page - 1) * page_size)
+            )
+            return [_to_domain(row) for row in rows.scalars().all()], int(total.scalar_one())
+
+    async def list_overdue(
+        self, now: datetime, page: int, page_size: int
+    ) -> tuple[list[Loan], int]:
+        """Return one page of overdue loans across every user (LOAN-5):
+        ACTIVE loans with a due date strictly before ``now``, ordered by
+        due_date ascending with ties broken by loan_id ascending; the
+        second element is the total overdue count across all pages."""
+        async with AsyncSession(self._engine, expire_on_commit=False) as session:
+            where = and_(
+                LoanORM.status == LoanStatus.ACTIVE.value,
+                LoanORM.due_date.is_not(None),
+                LoanORM.due_date < now,
+            )
+            total = await session.execute(select(func.count()).select_from(LoanORM).where(where))
+            rows = await session.execute(
+                select(LoanORM)
+                .where(where)
+                .order_by(LoanORM.due_date, LoanORM.loan_id)
                 .limit(page_size)
                 .offset((page - 1) * page_size)
             )

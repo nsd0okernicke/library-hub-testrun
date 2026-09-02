@@ -14,6 +14,7 @@ EXPECTED_ABSTRACT = {
         "find_by_id",
         "find_for_user",
         "list_for_user",
+        "list_overdue",
         "count",
     },
     EventPublisher: {
