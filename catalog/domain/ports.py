@@ -40,3 +40,19 @@ class BookRepository(ABC):
         the total number of matching books across all pages, independent of
         ``page``/``page_size``.
         """
+
+
+class ProcessedLoanIdRepository(ABC):
+    """Port for remembering which loan returns have already been applied.
+
+    A ``loan_id`` is recorded only when a return was actually applied to a
+    book, so an ignored event never makes its loan_id count as processed.
+    """
+
+    @abstractmethod
+    async def has_processed(self, loan_id: str) -> bool:
+        """Return True if a return with this loan_id was already applied."""
+
+    @abstractmethod
+    async def mark_processed(self, loan_id: str) -> None:
+        """Record that a return with this loan_id has been applied."""
