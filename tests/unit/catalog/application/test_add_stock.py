@@ -9,9 +9,11 @@ without creating one (HTTP 404).
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
-from catalog.application.add_stock import AddStock, InvalidStockInput
+from catalog.application.add_stock import AddStock, InvalidStockInput, StockResult
 from catalog.application.get_book import BookNotFound
 from catalog.domain.book import Book
 from catalog.domain.isbn import Isbn13
@@ -107,3 +109,9 @@ async def test_unknown_valid_isbn_is_not_found_and_no_book_created() -> None:
         await AddStock(repo)("978-3-16-148412-4", 2)
     assert await repo.find_by_isbn(Isbn13("978-3-16-148412-4")) is None
     assert await _stock(repo) == 3
+
+
+def test_stock_result_is_immutable() -> None:
+    result = StockResult(isbn=Isbn13("978-3-16-148410-0"), available_count=4)
+    with pytest.raises(FrozenInstanceError):
+        result.available_count = 5  # type: ignore[misc]  # deliberate: must raise at runtime
