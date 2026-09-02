@@ -34,8 +34,18 @@ You are the coder.
 
 Before committing, run the following quality gates in order. If any gate fails, fix the issue before proceeding to the next.
 
-1. **Unit tests pass** — Run the full unit test suite. All tests must pass.
-2. **Coverage meets threshold** — Use `/coverage-check` to run coverage. Increase coverage where reasonable; the project's threshold is defined in the constitution.
+1. **Unit tests pass** — Run the full unit test suite with JUnit XML output. All tests must pass.
+
+   ```bash
+   mkdir -p ../reports
+   pytest tests/unit --junitxml=../reports/junit.xml -x -q
+   ```
+
+2. **Coverage meets threshold** — Run coverage with XML report output for the cockpit test-metrics dashboard. Increase coverage where reasonable; the project's threshold is defined in the constitution.
+
+   ```bash
+   pytest tests/unit --cov --cov-report=xml:../reports/coverage.xml -x -q
+   ```
 3. **No structurally duplicated code** — Use DRY guidance (via `/mutation-testing` skill) to identify and reduce structural duplication where reasonable.
 4. **Property-based verification** — Use `/property-test-generator` to assess property-test coverage. Run existing property tests and add new ones for undercovered invariants (domain invariants, round trips, idempotence, parsing/formatting stability). Include property tests in the verification suite as a separate explicit command.
 5. **No known vulnerabilities in dependencies** — Run `pip-audit` or `safety` to scan dependencies for known vulnerabilities. Fix or document findings.

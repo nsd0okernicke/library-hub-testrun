@@ -44,7 +44,12 @@ Run `import-linter` on the changed modules to verify domain does not import infr
 
 ### Step 4: Code security scanning / SAST
 
-Run `bandit` (or the project's SAST tool) on changed files only. Fix or document findings.
+Run `bandit` (or the project's SAST tool) on changed files only, with SARIF output for the cockpit test-metrics dashboard. Fix or document findings.
+
+```bash
+mkdir -p ../reports
+bandit --format sarif --output ../reports/lint.sarif <changed-files>
+```
 
 ### Step 5: Soft Gherkin acceptance mutation
 
