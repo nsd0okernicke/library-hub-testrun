@@ -25,7 +25,10 @@ class TestLoanConstruction:
 
     def test_status_string_is_coerced_to_enum(self) -> None:
         loan = Loan(loan_id="l", user_id="u", isbn="i", status="REJECTED")
-        assert loan.status == LoanStatus.REJECTED
+        # isinstance, not just equality: LoanStatus is a str-enum, so a raw
+        # string would compare equal without having been coerced.
+        assert isinstance(loan.status, LoanStatus)
+        assert loan.status is LoanStatus.REJECTED
 
 
 class TestLoanTransitions:
