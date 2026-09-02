@@ -32,6 +32,8 @@ from catalog.infrastructure.db.book_repository import SqlAlchemyBookRepository
 from catalog.infrastructure.db.processed_loan_repository import (
     SqlAlchemyProcessedLoanIdRepository,
 )
+from loans.infrastructure.api.main import create_app as create_loan_app
+from loans.infrastructure.db.user_repository import SqlAlchemyUserRepository
 
 logger = logging.getLogger("catalog.acceptance")
 
@@ -135,6 +137,48 @@ def client(loop: asyncio.AbstractEventLoop, app) -> Iterator[httpx.AsyncClient]:
     """ASGI client bound to the production app wired to the container DB."""
     transport = httpx.ASGITransport(app=app)
     c = httpx.AsyncClient(transport=transport, base_url="http://catalog.test")
+    yield c
+    loop.run_until_complete(c.aclose())
+
+
+@pytest.fixture()
+def loans_repository(loop: asyncio.AbstractEventLoop, catalog_engine) -> SqlAlchemyUserRepository:
+    """Loan service user port on the shared Postgres (own ``users`` table)."""
+    repo = SqlAlchemyUserRepository(catalog_engine)
+    loop.run_until_complete(repo.create_all())
+    return repo
+
+
+@pytest.fixture(autouse=True)
+def _truncate_users(
+    loop: asyncio.AbstractEventLoop,
+    loans_repository: SqlAlchemyUserRepository,
+    catalog_engine: Any,
+) -> Iterator[None]:
+    """Reset the loan service users table before and after each scenario."""
+
+    async def _truncate() -> None:
+        async with catalog_engine.begin() as conn:
+            await conn.execute(text("TRUNCATE users RESTART IDENTITY CASCADE"))
+
+    loop.run_until_complete(_truncate())
+    yield
+    loop.run_until_complete(_truncate())
+
+
+@pytest.fixture()
+def loans_app(loans_repository: SqlAlchemyUserRepository) -> FastAPI:
+    """The production loan service app wired to the container DB ports."""
+    return create_loan_app(loans_repository)
+
+
+@pytest.fixture()
+def loans_client(
+    loop: asyncio.AbstractEventLoop, loans_app: FastAPI
+) -> Iterator[httpx.AsyncClient]:
+    """ASGI client bound to the production loan service app."""
+    transport = httpx.ASGITransport(app=loans_app)
+    c = httpx.AsyncClient(transport=transport, base_url="http://loans.test")
     yield c
     loop.run_until_complete(c.aclose())
 
