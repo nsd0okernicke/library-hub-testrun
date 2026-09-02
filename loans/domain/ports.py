@@ -25,6 +25,14 @@ class LoanRepository(ABC):
         ascending (may be empty)."""
 
     @abstractmethod
+    async def list_for_user(
+        self, user_id: str, page: int, page_size: int
+    ) -> tuple[list[Loan], int]:
+        """Return one page of this user's loans, ordered by created_at
+        descending with ties broken by loan_id ascending; the second
+        element is the user's total loan count across all pages (LOAN-3)."""
+
+    @abstractmethod
     async def count(self) -> int:
         """Return the total number of loan records."""
 

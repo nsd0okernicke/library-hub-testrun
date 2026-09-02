@@ -66,3 +66,17 @@ class LoanDetailResponse(BaseModel):
     isbn: str
     status: str
     due_date: str | None
+
+
+class LoanListResponse(BaseModel):
+    """Response for GET /loans?user_id (LOAN-3): one page plus the total count.
+
+    ``total`` is the user's loan count across all pages; ``results`` are the
+    page's entries in created_at-descending order, each with exactly the
+    five fields of :class:`LoanDetailResponse`.
+    """
+
+    total: int
+    page: int
+    page_size: int
+    results: list[LoanDetailResponse]

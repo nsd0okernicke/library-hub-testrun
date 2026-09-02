@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from enum import Enum
 
 
@@ -28,6 +28,8 @@ class Loan:
       system-generated; the client never supplies it).
     - ``status`` is a :class:`LoanStatus`; a fresh loan is PENDING with no
       due date.
+    - ``created_at`` is the creation moment, defaulting to "now" at
+      construction (LOAN-3: the user-loan listing is ordered by it).
     """
 
     loan_id: str
@@ -35,6 +37,7 @@ class Loan:
     isbn: str
     status: LoanStatus = LoanStatus.PENDING
     due_date: datetime | None = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     def __post_init__(self) -> None:
         """Enforce the loan identity invariants."""

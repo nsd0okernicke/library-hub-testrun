@@ -31,6 +31,20 @@ class TestLoanConstruction:
         assert loan.status is LoanStatus.REJECTED
 
 
+class TestLoanCreatedAt:
+    def test_created_at_defaults_to_the_construction_moment(self) -> None:
+        before = datetime.now(timezone.utc)
+        loan = Loan(loan_id="l", user_id="u", isbn="i")
+        after = datetime.now(timezone.utc)
+        assert loan.created_at is not None
+        assert before <= loan.created_at <= after
+
+    def test_explicit_created_at_is_kept(self) -> None:
+        ts = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
+        loan = Loan(loan_id="l", user_id="u", isbn="i", created_at=ts)
+        assert loan.created_at == ts
+
+
 class TestLoanTransitions:
     def test_activate_sets_status_and_due_date(self) -> None:
         loan = Loan(loan_id="l", user_id="u", isbn="i")

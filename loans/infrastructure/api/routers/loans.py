@@ -1,4 +1,5 @@
-"""Loans router for the loan service API (LOAN-1: borrow, LOAN-2: view by id)."""
+"""Loans router for the loan service API (LOAN-1: borrow, LOAN-2: view by id,
+LOAN-3: list a user's loans)."""
 
 from __future__ import annotations
 
@@ -8,11 +9,13 @@ from fastapi import APIRouter, Request, status
 
 from loans.application.borrow_book import BorrowBook
 from loans.application.get_loan import GetLoan
+from loans.application.list_user_loans import ListUserLoans
 from loans.domain.loan import Loan
 from loans.domain.ports import EventPublisher, LoanRepository, UserRepository
 from loans.infrastructure.api.schemas import (
     BorrowBookRequest,
     LoanDetailResponse,
+    LoanListResponse,
     LoanResponse,
 )
 
@@ -75,6 +78,36 @@ async def borrow_book(payload: BorrowBookRequest, request: Request) -> LoanRespo
     events: EventPublisher = get_event_publisher(request)
     loan = await BorrowBook(users, loans, events)(user_id=payload.user_id, isbn=payload.isbn)
     return to_response(loan)
+
+
+@router.get(
+    "/loans",
+    response_model=LoanListResponse,
+    summary="List all loans of one user, newest first, paginated (LOAN-3)",
+)
+async def list_user_loans(
+    request: Request,
+    user_id: str | None = None,
+    page: int | None = None,
+    page_size: int | None = None,
+) -> LoanListResponse:
+    """List all loans of one user (every status) with pagination.
+
+    Returns 200 with ``total`` (all of the user's loans across pages), the
+    ``page`` and ``page_size`` actually used, and the page's entries in
+    created_at-descending order with ties broken by loan_id ascending; each
+    entry has exactly loan_id, user_id, isbn, status and due_date. A user
+    with no loans succeeds with total 0 and an empty list. A missing or
+    blank user_id, or an out-of-range page/page_size, returns 400.
+    """
+    loans: LoanRepository = get_loan_repository(request)
+    loan_page = await ListUserLoans(loans)(user_id, page=page, page_size=page_size)
+    return LoanListResponse(
+        total=loan_page.total,
+        page=loan_page.page,
+        page_size=loan_page.page_size,
+        results=[to_detail_response(loan) for loan in loan_page.entries],
+    )
 
 
 @router.get(
