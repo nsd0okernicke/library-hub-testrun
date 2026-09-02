@@ -33,7 +33,9 @@ from catalog.infrastructure.db.processed_loan_repository import (
     SqlAlchemyProcessedLoanIdRepository,
 )
 from loans.infrastructure.api.main import create_app as create_loan_app
+from loans.infrastructure.db.loan_repository import SqlAlchemyLoanRepository
 from loans.infrastructure.db.user_repository import SqlAlchemyUserRepository
+from loans.infrastructure.events import InMemoryEventPublisher
 
 logger = logging.getLogger("catalog.acceptance")
 
@@ -149,17 +151,34 @@ def loans_repository(loop: asyncio.AbstractEventLoop, catalog_engine) -> SqlAlch
     return repo
 
 
+@pytest.fixture()
+def loans_loan_repository(
+    loop: asyncio.AbstractEventLoop, catalog_engine
+) -> SqlAlchemyLoanRepository:
+    """Loan service loan-record port on the shared Postgres (``loans`` table)."""
+    repo = SqlAlchemyLoanRepository(catalog_engine)
+    loop.run_until_complete(repo.create_all())
+    return repo
+
+
+@pytest.fixture()
+def loan_events() -> InMemoryEventPublisher:
+    """In-memory event log wired into the loan service app."""
+    return InMemoryEventPublisher()
+
+
 @pytest.fixture(autouse=True)
 def _truncate_users(
     loop: asyncio.AbstractEventLoop,
     loans_repository: SqlAlchemyUserRepository,
+    loans_loan_repository: SqlAlchemyLoanRepository,
     catalog_engine: Any,
 ) -> Iterator[None]:
-    """Reset the loan service users table before and after each scenario."""
+    """Reset the loan service tables before and after each scenario."""
 
     async def _truncate() -> None:
         async with catalog_engine.begin() as conn:
-            await conn.execute(text("TRUNCATE users RESTART IDENTITY CASCADE"))
+            await conn.execute(text("TRUNCATE users, loans RESTART IDENTITY CASCADE"))
 
     loop.run_until_complete(_truncate())
     yield
@@ -167,9 +186,13 @@ def _truncate_users(
 
 
 @pytest.fixture()
-def loans_app(loans_repository: SqlAlchemyUserRepository) -> FastAPI:
+def loans_app(
+    loans_repository: SqlAlchemyUserRepository,
+    loans_loan_repository: SqlAlchemyLoanRepository,
+    loan_events: InMemoryEventPublisher,
+) -> FastAPI:
     """The production loan service app wired to the container DB ports."""
-    return create_loan_app(loans_repository)
+    return create_loan_app(loans_repository, loans_loan_repository, loan_events)
 
 
 @pytest.fixture()

@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from loans.domain.ports import UserRepository
+from loans.domain.loan import Loan
+from loans.domain.ports import LoanRepository, UserRepository
 from loans.domain.user import User
 
 
@@ -46,3 +47,25 @@ class LoanApiContext:
 
     client: httpx.AsyncClient
     repo: InMemoryUserRepository = field(repr=False)
+
+
+class InMemoryLoanRepository(LoanRepository):
+    """In-memory LoanRepository for unit tests."""
+
+    def __init__(self) -> None:
+        self._loans: dict[str, Loan] = {}
+
+    async def save(self, loan: Loan) -> None:
+        self._loans[loan.loan_id] = loan
+
+    async def find_by_id(self, loan_id: str) -> Loan | None:
+        return self._loans.get(loan_id)
+
+    async def find_for_user(self, user_id: str, isbn: str) -> list[Loan]:
+        matches = [
+            loan for loan in self._loans.values() if loan.user_id == user_id and loan.isbn == isbn
+        ]
+        return sorted(matches, key=lambda loan: loan.loan_id)
+
+    async def count(self) -> int:
+        return len(self._loans)
