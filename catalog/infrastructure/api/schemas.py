@@ -44,6 +44,17 @@ class AvailabilityResponse(BaseModel):
     available_count: int
 
 
+class AddStockCountRequest(BaseModel):
+    """Request body for POST /books/{isbn}/stock (CAT-6).
+
+    ``count`` is declared as free-form so a missing or non-integer value
+    reaches the domain, which reports it as HTTP 400 rather than letting
+    the schema surface 422.
+    """
+
+    count: object | None = None
+
+
 class SearchResponse(BaseModel):
     """Response for GET /books: one page of matches plus the total count."""
 
