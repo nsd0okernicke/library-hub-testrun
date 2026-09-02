@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -84,3 +85,27 @@ class TestListUserLoans:
     async def test_max_page_size_is_accepted(self, loans) -> None:
         page = await ListUserLoans(loans)("user-1", page=1, page_size=100)
         assert page.page_size == 100
+
+    @pytest.mark.asyncio
+    async def test_min_page_and_page_size_are_accepted(self, loans) -> None:
+        page = await ListUserLoans(loans)("user-1", page=1, page_size=1)
+        assert page.page == 1
+        assert page.page_size == 1
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("bad_page", ["2", True])
+    async def test_non_integer_page_is_rejected(self, loans, bad_page: object) -> None:
+        with pytest.raises(InvalidLoanQuery):
+            await ListUserLoans(loans)("user-1", page=bad_page)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("bad_page_size", ["5", True])
+    async def test_non_integer_page_size_is_rejected(self, loans, bad_page_size: object) -> None:
+        with pytest.raises(InvalidLoanQuery):
+            await ListUserLoans(loans)("user-1", page_size=bad_page_size)
+
+    @pytest.mark.asyncio
+    async def test_loan_page_is_immutable(self, loans) -> None:
+        page = await ListUserLoans(loans)("user-1")
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            page.total = 0
