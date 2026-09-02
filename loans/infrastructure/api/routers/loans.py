@@ -1,8 +1,10 @@
 """Loans router for the loan service API (LOAN-1: borrow, LOAN-2: view by id,
-LOAN-3: list a user's loans, LOAN-4: return)."""
+LOAN-3: list a user's loans, LOAN-4: return, LOAN-5: overdue listing)."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import datetime
 from typing import cast
 
 from fastapi import APIRouter, Request, status
@@ -11,6 +13,7 @@ from loans.application.borrow_book import BorrowBook
 from loans.application.get_loan import GetLoan
 from loans.application.list_user_loans import ListUserLoans
 from loans.application.return_book import ReturnBook
+from loans.application.view_overdue_loans import ViewOverdueLoans
 from loans.domain.loan import Loan
 from loans.domain.ports import EventPublisher, LoanRepository, UserRepository
 from loans.infrastructure.api.schemas import (
@@ -34,6 +37,11 @@ def get_loan_repository(request: Request) -> LoanRepository:
 def get_event_publisher(request: Request) -> EventPublisher:
     """FastAPI dependency: the EventPublisher wired into app.state."""
     return cast(EventPublisher, request.app.state.event_publisher)
+
+
+def get_overdue_clock(request: Request) -> Callable[[], datetime]:
+    """FastAPI dependency: the clock the overdue listing compares against."""
+    return cast(Callable[[], datetime], request.app.state.overdue_clock)
 
 
 def to_response(loan: Loan) -> LoanResponse:
@@ -130,6 +138,41 @@ async def return_book(loan_id: str, request: Request) -> LoanDetailResponse:
     events: EventPublisher = get_event_publisher(request)
     loan = await ReturnBook(loans, events)(loan_id)
     return to_detail_response(loan)
+
+
+@router.get(
+    "/loans/overdue",
+    response_model=LoanListResponse,
+    summary="List every overdue loan across all users, oldest due first (LOAN-5)",
+)
+async def view_overdue_loans(
+    request: Request,
+    page: int | None = None,
+    page_size: int | None = None,
+) -> LoanListResponse:
+    """List every overdue loan, unfiltered by user, with pagination.
+
+    A loan is overdue when its status is ACTIVE and its due date is
+    strictly before the moment of the request; a due date equal to the
+    request moment is not overdue, and PENDING, REJECTED and RETURNED
+    loans are never overdue. Returns 200 with ``total`` (all overdue
+    loans across pages), the ``page`` and ``page_size`` actually used, and
+    the page's entries in due_date-ascending order with ties broken by
+    loan_id ascending; each entry has exactly loan_id, user_id, isbn,
+    status and due_date. With no overdue loans the request succeeds with
+    total 0 and an empty list. An out-of-range page/page_size returns 400.
+
+    Declared before ``/loans/{loan_id}`` so the literal path wins.
+    """
+    loans: LoanRepository = get_loan_repository(request)
+    clock = get_overdue_clock(request)
+    loan_page = await ViewOverdueLoans(loans, clock)(page=page, page_size=page_size)
+    return LoanListResponse(
+        total=loan_page.total,
+        page=loan_page.page,
+        page_size=loan_page.page_size,
+        results=[to_detail_response(loan) for loan in loan_page.entries],
+    )
 
 
 @router.get(

@@ -157,3 +157,80 @@ class TestSqlAlchemyLoanRepository:
         found = await repo.find_by_id("loan-1")
         assert found is not None and found.status == LoanStatus.REJECTED
         assert found.due_date is None
+
+
+class TestSqlAlchemyLoanRepositoryOverdue:
+    NOW = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
+
+    async def _save_active(self, repo, loan_id: str, due_date: datetime, user_id: str) -> None:
+        await repo.save(
+            Loan(
+                loan_id=loan_id,
+                user_id=user_id,
+                isbn="978-3",
+                status=LoanStatus.ACTIVE,
+                due_date=due_date,
+            )
+        )
+
+    @pytest.mark.asyncio
+    async def test_list_overdue_returns_only_active_past_due_loans(
+        self, repo: SqlAlchemyLoanRepository
+    ) -> None:
+        await self._save_active(repo, "loan-1", self.NOW - timedelta(days=3), "user-1")
+        await self._save_active(repo, "loan-2", self.NOW - timedelta(days=1), "user-2")
+        await self._save_active(repo, "loan-3", self.NOW + timedelta(days=5), "user-1")
+        await repo.save(
+            Loan(
+                loan_id="loan-4",
+                user_id="user-1",
+                isbn="978-3",
+                status=LoanStatus.RETURNED,
+                due_date=self.NOW - timedelta(days=2),
+            )
+        )
+
+        entries, total = await repo.list_overdue(self.NOW, page=1, page_size=20)
+
+        assert [loan.loan_id for loan in entries] == ["loan-1", "loan-2"]
+        assert total == 2
+
+    @pytest.mark.asyncio
+    async def test_list_overdue_due_exactly_now_is_not_overdue(
+        self, repo: SqlAlchemyLoanRepository
+    ) -> None:
+        await self._save_active(repo, "loan-1", self.NOW, "user-1")
+
+        entries, total = await repo.list_overdue(self.NOW, page=1, page_size=20)
+
+        assert entries == []
+        assert total == 0
+
+    @pytest.mark.asyncio
+    async def test_list_overdue_orders_by_due_date_then_loan_id(
+        self, repo: SqlAlchemyLoanRepository
+    ) -> None:
+        shared = self.NOW - timedelta(days=2)
+        await self._save_active(repo, "loan-b", self.NOW - timedelta(days=1), "user-1")
+        await self._save_active(repo, "loan-a", shared, "user-2")
+        await self._save_active(repo, "loan-c", shared, "user-1")
+
+        entries, _ = await repo.list_overdue(self.NOW, page=1, page_size=20)
+
+        assert [loan.loan_id for loan in entries] == ["loan-a", "loan-c", "loan-b"]
+
+    @pytest.mark.asyncio
+    async def test_list_overdue_pages_and_reports_total(
+        self, repo: SqlAlchemyLoanRepository
+    ) -> None:
+        for index, loan_id in enumerate(("loan-1", "loan-2", "loan-3")):
+            await self._save_active(repo, loan_id, self.NOW - timedelta(days=index + 1), "user-1")
+
+        page_1, total = await repo.list_overdue(self.NOW, page=1, page_size=2)
+        page_2, _ = await repo.list_overdue(self.NOW, page=2, page_size=2)
+        page_3, total_3 = await repo.list_overdue(self.NOW, page=3, page_size=2)
+
+        assert [loan.loan_id for loan in page_1] == ["loan-3", "loan-2"]
+        assert [loan.loan_id for loan in page_2] == ["loan-1"]
+        assert page_3 == []
+        assert total == total_3 == 3

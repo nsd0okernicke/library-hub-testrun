@@ -7,10 +7,11 @@ matching) so use-case and API-layer tests can run without a database.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
 import httpx
 
-from loans.domain.loan import Loan
+from loans.domain.loan import Loan, LoanStatus
 from loans.domain.ports import LoanRepository, UserRepository
 from loans.domain.user import User
 
@@ -76,6 +77,25 @@ class InMemoryLoanRepository(LoanRepository):
         # second (primary) sort preserves the first (tiebreak) on ties.
         ordered = sorted(matches, key=lambda loan: loan.loan_id)
         ordered = sorted(ordered, key=lambda loan: loan.created_at, reverse=True)
+        start = (page - 1) * page_size
+        return ordered[start : start + page_size], len(matches)
+
+    async def list_overdue(
+        self, now: datetime, page: int, page_size: int
+    ) -> tuple[list[Loan], int]:
+        """Port semantics: ACTIVE, due_date strictly before ``now``, due_date
+        ascending with ties broken by loan_id ascending."""
+        matches = [
+            loan
+            for loan in self._loans.values()
+            if loan.status == LoanStatus.ACTIVE
+            and loan.due_date is not None
+            and loan.due_date < now
+        ]
+        # Two stable sorts encode "due_date asc, then loan_id asc": the
+        # second (primary) sort preserves the first (tiebreak) on ties.
+        ordered = sorted(matches, key=lambda loan: loan.loan_id)
+        ordered = sorted(ordered, key=lambda loan: loan.due_date)
         start = (page - 1) * page_size
         return ordered[start : start + page_size], len(matches)
 
